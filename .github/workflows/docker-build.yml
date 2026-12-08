@@ -1,0 +1,21 @@
+name: Docker build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t meme-generator .
+
+      - name: Run container and check that it responds
+        run: |
+          docker run -d -p 5000:5000 --name meme meme-generator
+          sleep 5
+          curl -f http://localhost:5000/
+          docker ps

@@ -1,0 +1,9 @@
+services:
+  meme-generator:
+    build: .
+    image: meme-generator
+    container_name: meme-generator
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meme Generator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, Arial, sans-serif; background: #14161c; color: #eee; }
+    .banner { padding: 10px 16px; text-align: center; font-weight: 600; }
+    .banner.docker { background: #0b6bcb; }
+    .banner.local { background: #8a5a00; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0 0 4px; }
+    p.sub { margin: 0 0 20px; color: #9aa0ad; }
+    form, .card { background: #1d2029; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    label { display: block; margin: 14px 0 6px; font-weight: 600; }
+    input[type=text], input[type=file] { width: 100%; padding: 10px; border-radius: 8px;
+      border: 1px solid #333846; background: #14161c; color: #eee; font-size: 1rem; }
+    button, .btn { background: #ffcc00; color: #111; border: 0; border-radius: 8px; padding: 10px 16px;
+      font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    button.secondary { background: #333846; color: #eee; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    img, video { max-width: 100%; border-radius: 8px; display: block; margin-top: 12px; }
+    .error { background: #5a1f24; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+    .hint { color: #9aa0ad; font-size: .9rem; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  {% if in_docker %}
+    <div class="banner docker">🐳 Aplikacija teče v Docker kontejnerju (ID: {{ hostname }})</div>
+  {% else %}
+    <div class="banner local">Aplikacija teče lokalno (ne v Dockerju)</div>
+  {% endif %}
+
+  <main>
+    <h1>Meme Generator</h1>
+    <p class="sub">Naloži sliko ali jo posnemi s kamero, dodaj tekst in ustvari meme.</p>
+
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+    <form method="post" action="/generate" enctype="multipart/form-data">
+      <label for="image">1. Slika</label>
+      <input type="file" id="image" name="image" accept="image/*">
+      <div class="row">
+        <button type="button" class="secondary" id="cam-open">📷 Uporabi kamero</button>
+      </div>
+
+      <div id="cam-box" hidden>
+        <video id="video" autoplay playsinline muted></video>
+        <div class="row">
+          <button type="button" id="cam-snap">Slikaj</button>
+          <button type="button" class="secondary" id="cam-close">Zapri kamero</button>
+        </div>
+      </div>
+      <p class="hint" id="cam-msg" hidden></p>
+      <img id="preview" alt="Predogled izbrane slike" hidden>
+      <canvas id="canvas" hidden></canvas>
+
+      <label for="top_text">2. Zgornji tekst</label>
+      <input type="text" id="top_text" name="top_text" maxlength="120" value="{{ top_text or '' }}">
+
+      <label for="bottom_text">3. Spodnji tekst</label>
+      <input type="text" id="bottom_text" name="bottom_text" maxlength="120" value="{{ bottom_text or '' }}">
+
+      <div class="row"><button type="submit">Ustvari meme</button></div>
+    </form>
+
+    {% if meme %}
+    <div class="card">
+      <h2 style="margin-top:0">Tvoj meme</h2>
+      <img src="data:image/png;base64,{{ meme }}" alt="Generirani meme">
+      <div class="row">
+        <a class="btn" download="meme.png" href="data:image/png;base64,{{ meme }}">Prenesi meme</a>
+      </div>
+    </div>
+    {% endif %}
+  </main>
+
+  <script>
+    const fileInput = document.getElementById('image');
+    const preview = document.getElementById('preview');
+    const camBox = document.getElementById('cam-box');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const camMsg = document.getElementById('cam-msg');
+    let stream = null;
+
+    function showPreview(src) { preview.src = src; preview.hidden = false; }
+
+    function stopCamera() {
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      video.srcObject = null;
+      camBox.hidden = true;
+    }
+
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files[0];
+      if (f) { showPreview(URL.createObjectURL(f)); }
+    });
+
+    document.getElementById('cam-open').addEventListener('click', async () => {
+      camMsg.hidden = true;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        video.srcObject = stream;
+        camBox.hidden = false;
+      } catch (err) {
+        camMsg.textContent = 'Kamere ni mogoče odpreti: ' + err.message;
+        camMsg.hidden = false;
+      }
+    });
+
+    document.getElementById('cam-close').addEventListener('click', stopCamera);
+
+    document.getElementById('cam-snap').addEventListener('click', () => {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      canvas.toBlob(blob => {
+        const file = new File([blob], 'kamera.jpg', { type: 'image/jpeg' });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+        showPreview(URL.createObjectURL(blob));
+        stopCamera();
+      }, 'image/jpeg', 0.92);
+    });
+  </script>
+</body>
+</html>
