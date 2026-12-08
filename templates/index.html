@@ -1,132 +1,271 @@
 <!DOCTYPE html>
-<html lang="sl">
+<html lang="sl" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Meme Generator</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, Arial, sans-serif; background: #14161c; color: #eee; }
-    .banner { padding: 10px 16px; text-align: center; font-weight: 600; }
-    .banner.docker { background: #0b6bcb; }
-    .banner.local { background: #8a5a00; }
-    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
-    h1 { margin: 0 0 4px; }
-    p.sub { margin: 0 0 20px; color: #9aa0ad; }
-    form, .card { background: #1d2029; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-    label { display: block; margin: 14px 0 6px; font-weight: 600; }
-    input[type=text], input[type=file] { width: 100%; padding: 10px; border-radius: 8px;
-      border: 1px solid #333846; background: #14161c; color: #eee; font-size: 1rem; }
-    button, .btn { background: #ffcc00; color: #111; border: 0; border-radius: 8px; padding: 10px 16px;
-      font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
-    button.secondary { background: #333846; color: #eee; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-    img, video { max-width: 100%; border-radius: 8px; display: block; margin-top: 12px; }
-    .error { background: #5a1f24; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
-    .hint { color: #9aa0ad; font-size: .9rem; }
-    [hidden] { display: none !important; }
-  </style>
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   {% if in_docker %}
-    <div class="banner docker">🐳 Aplikacija teče v Docker kontejnerju (ID: {{ hostname }})</div>
+    <div class="banner">🐳 Aplikacija teče v Docker kontejnerju (ID: {{ hostname }})</div>
   {% else %}
-    <div class="banner local">Aplikacija teče lokalno (ne v Dockerju)</div>
+    <div class="banner">Aplikacija teče lokalno (ne v Dockerju)</div>
   {% endif %}
 
   <main>
-    <h1>Meme Generator</h1>
-    <p class="sub">Naloži sliko ali jo posnemi s kamero, dodaj tekst in ustvari meme.</p>
+    <header class="topbar">
+      <h1>Meme Generator</h1>
+      <button type="button" class="theme-switch" id="theme-switch" role="switch" aria-checked="false"
+              aria-label="Preklopi med svetlim in temnim načinom" data-tip="Svetli / temni način" data-tip-below>
+        <svg class="track-icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="track-icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <span class="knob">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </span>
+      </button>
+    </header>
 
-    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <div id="error" class="error" role="alert" hidden></div>
 
-    <form method="post" action="/generate" enctype="multipart/form-data">
-      <label for="image">1. Slika</label>
-      <input type="file" id="image" name="image" accept="image/*">
-      <div class="row">
-        <button type="button" class="secondary" id="cam-open">📷 Uporabi kamero</button>
+    <form id="meme-form" enctype="multipart/form-data" novalidate>
+      <div class="toolbar">
+        <button type="button" class="icon-btn" id="btn-file"
+                data-tip="Naloži sliko iz računalnika" aria-label="Naloži sliko iz računalnika">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 3v5h5"/>
+            <path d="M12 17v-5M9.5 14.5 12 12l2.5 2.5"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-cam"
+                data-tip="Posnemi sliko s kamero" aria-label="Posnemi sliko s kamero">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>
+            <circle cx="12" cy="13" r="3.5"/>
+          </svg>
+        </button>
       </div>
 
-      <div id="cam-box" hidden>
-        <video id="video" autoplay playsinline muted></video>
-        <div class="row">
-          <button type="button" id="cam-snap">Slikaj</button>
-          <button type="button" class="secondary" id="cam-close">Zapri kamero</button>
+      <input type="file" id="image" name="image" accept="image/*" hidden>
+
+      <div id="cam-box" class="cam-box" hidden>
+        <div class="cam-view">
+          <video id="video" autoplay playsinline muted></video>
+          <div class="cam-actions">
+            <button type="button" class="cam-btn snap" id="cam-snap" data-tip="Slikaj" aria-label="Slikaj">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>
+                <circle cx="12" cy="13" r="3.5"/>
+              </svg>
+            </button>
+            <button type="button" class="cam-btn" id="cam-close" data-tip="Zapri kamero" aria-label="Zapri kamero">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
         </div>
       </div>
-      <p class="hint" id="cam-msg" hidden></p>
-      <img id="preview" alt="Predogled izbrane slike" hidden>
+      <p id="cam-msg" class="hint" hidden></p>
       <canvas id="canvas" hidden></canvas>
 
-      <label for="top_text">2. Zgornji tekst</label>
-      <input type="text" id="top_text" name="top_text" maxlength="120" value="{{ top_text or '' }}">
+      <section id="editor" class="editor" hidden>
+        <aside class="menu">
+          <h2>Oblika mema</h2>
 
-      <label for="bottom_text">3. Spodnji tekst</label>
-      <input type="text" id="bottom_text" name="bottom_text" maxlength="120" value="{{ bottom_text or '' }}">
+          <label class="fmt" data-tip="Pobarvana črta zgoraj">
+            <input type="radio" name="format" value="top">
+            <svg viewBox="0 0 28 34" aria-hidden="true">
+              <rect class="o" x="1" y="1" width="26" height="32" rx="4"/>
+              <rect class="b" x="1" y="1" width="26" height="10" rx="4"/>
+            </svg>
+            <span>Črta zgoraj</span>
+          </label>
 
-      <div class="row"><button type="submit">Ustvari meme</button></div>
+          <label class="fmt" data-tip="Pobarvana črta spodaj">
+            <input type="radio" name="format" value="bottom">
+            <svg viewBox="0 0 28 34" aria-hidden="true">
+              <rect class="o" x="1" y="1" width="26" height="32" rx="4"/>
+              <rect class="b" x="1" y="23" width="26" height="10" rx="4"/>
+            </svg>
+            <span>Črta spodaj</span>
+          </label>
+
+          <label class="fmt" data-tip="Pobarvani črti zgoraj in spodaj">
+            <input type="radio" name="format" value="both">
+            <svg viewBox="0 0 28 34" aria-hidden="true">
+              <rect class="o" x="1" y="1" width="26" height="32" rx="4"/>
+              <rect class="b" x="1" y="1" width="26" height="9" rx="4"/>
+              <rect class="b" x="1" y="24" width="26" height="9" rx="4"/>
+            </svg>
+            <span>Črti zgoraj in spodaj</span>
+          </label>
+
+          <label class="fmt" data-tip="Brez črt: tekst zgoraj in spodaj na sliki">
+            <input type="radio" name="format" value="none" checked>
+            <svg viewBox="0 0 28 34" aria-hidden="true">
+              <rect class="o" x="1" y="1" width="26" height="32" rx="4"/>
+              <path class="t" d="M7 9h14M7 25h14"/>
+            </svg>
+            <span>Brez črt</span>
+          </label>
+          <button type="submit" class="btn primary" id="submit">Ustvari meme</button>
+        </aside>
+
+        <div class="stage">
+          <div class="frame overlay" id="frame">
+            <div class="slot top" id="slot-top">
+              <div class="txt" id="txt-top" contenteditable="true" spellcheck="false"
+                   data-ph="Zgornji tekst"></div>
+              <div class="pickers">
+                <label class="pick pick-bar" data-tip="Barva črte">
+                  <input type="color" name="top_bar_color" value="#ffffff"><span>Črta</span>
+                </label>
+                <label class="pick" data-tip="Barva teksta">
+                  <input type="color" name="top_text_color" value="#ffffff"><span>Tekst</span>
+                </label>
+                <div class="tools">
+                  <div class="tool">
+                    <button type="button" class="tool-btn" data-tip="Slog teksta"
+                            aria-label="Slog teksta" aria-expanded="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15 11 4l5 11M7.8 11h6.4M5 20h14"/></svg>
+                    </button>
+                    <div class="popover" hidden>
+                      <div class="sty-row">
+                        <button type="button" class="sty" data-style="bold" aria-pressed="true"
+                                data-tip="Krepko" aria-label="Krepko">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7.5a3.5 3.5 0 0 1 0 7H7z"/></svg>
+                        </button>
+                        <button type="button" class="sty" data-style="italic" aria-pressed="false"
+                                data-tip="Ležeče" aria-label="Ležeče">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg>
+                        </button>
+                        <button type="button" class="sty" data-style="underline" aria-pressed="false"
+                                data-tip="Podčrtano" aria-label="Podčrtano">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="tool">
+                    <button type="button" class="tool-btn" data-tip="Velikost pisave"
+                            aria-label="Velikost pisave" aria-expanded="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V4h11v3M7.5 4v11M5.5 15h4M13 13v-1.5h8V13M17 11.5V20M15.5 20h3"/></svg>
+                    </button>
+                    <div class="popover" hidden>
+                      <div class="size-row">
+                        <input type="number" class="size-num" min="8" max="400" step="1"
+                               aria-label="Velikost pisave v pikslih">
+                        <span class="unit">px</span>
+                        <button type="button" class="auto-btn" aria-pressed="true"
+                                data-tip="Samodejna velikost">Auto</button>
+                      </div>
+                      <input type="range" class="size-range" min="8" max="400" step="1"
+                             aria-label="Velikost pisave">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="reset-btn" id="reset-btn"
+                    data-tip="Ponastavi besedilo in barve" aria-label="Ponastavi besedilo in barve">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+            <img id="preview" alt="Predogled izbrane slike">
+
+            <div class="slot bottom" id="slot-bottom">
+              <div class="txt" id="txt-bottom" contenteditable="true" spellcheck="false"
+                   data-ph="Spodnji tekst"></div>
+              <div class="pickers">
+                <label class="pick pick-bar" data-tip="Barva črte">
+                  <input type="color" name="bottom_bar_color" value="#ffffff"><span>Črta</span>
+                </label>
+                <label class="pick" data-tip="Barva teksta">
+                  <input type="color" name="bottom_text_color" value="#ffffff"><span>Tekst</span>
+                </label>
+                <div class="tools">
+                  <div class="tool">
+                    <button type="button" class="tool-btn" data-tip="Slog teksta"
+                            aria-label="Slog teksta" aria-expanded="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15 11 4l5 11M7.8 11h6.4M5 20h14"/></svg>
+                    </button>
+                    <div class="popover" hidden>
+                      <div class="sty-row">
+                        <button type="button" class="sty" data-style="bold" aria-pressed="true"
+                                data-tip="Krepko" aria-label="Krepko">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7.5a3.5 3.5 0 0 1 0 7H7z"/></svg>
+                        </button>
+                        <button type="button" class="sty" data-style="italic" aria-pressed="false"
+                                data-tip="Ležeče" aria-label="Ležeče">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-9M14 20H5M15 4 9 20"/></svg>
+                        </button>
+                        <button type="button" class="sty" data-style="underline" aria-pressed="false"
+                                data-tip="Podčrtano" aria-label="Podčrtano">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="tool">
+                    <button type="button" class="tool-btn" data-tip="Velikost pisave"
+                            aria-label="Velikost pisave" aria-expanded="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V4h11v3M7.5 4v11M5.5 15h4M13 13v-1.5h8V13M17 11.5V20M15.5 20h3"/></svg>
+                    </button>
+                    <div class="popover" hidden>
+                      <div class="size-row">
+                        <input type="number" class="size-num" min="8" max="400" step="1"
+                               aria-label="Velikost pisave v pikslih">
+                        <span class="unit">px</span>
+                        <button type="button" class="auto-btn" aria-pressed="true"
+                                data-tip="Samodejna velikost">Auto</button>
+                      </div>
+                      <input type="range" class="size-range" min="8" max="400" step="1"
+                             aria-label="Velikost pisave">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <input type="hidden" name="top_text" id="top_text">
+      <input type="hidden" name="bottom_text" id="bottom_text">
+      <input type="hidden" name="top_font_size"><input type="hidden" name="bottom_font_size">
+      <input type="hidden" name="top_bold" value="1"><input type="hidden" name="bottom_bold" value="1">
+      <input type="hidden" name="top_italic" value="0"><input type="hidden" name="bottom_italic" value="0">
+      <input type="hidden" name="top_underline" value="0"><input type="hidden" name="bottom_underline" value="0">
     </form>
 
-    {% if meme %}
-    <div class="card">
-      <h2 style="margin-top:0">Tvoj meme</h2>
-      <img src="data:image/png;base64,{{ meme }}" alt="Generirani meme">
-      <div class="row">
-        <a class="btn" download="meme.png" href="data:image/png;base64,{{ meme }}">Prenesi meme</a>
+    <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <button type="button" class="modal-close" id="modal-close" aria-label="Zapri">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <h2 id="modal-title">Tvoj meme</h2>
+        <div class="modal-img"><img id="result-img" alt="Generirani meme"></div>
+        <div class="save-row">
+          <label class="name-field" data-tip="Ime datoteke">
+            <input type="text" id="file-name" value="meme" maxlength="60" placeholder="Ime slike"
+                   autocomplete="off" spellcheck="false" aria-label="Ime datoteke">
+            <span class="ext">.png</span>
+          </label>
+          <a id="download" class="btn icon-save" download="meme.png" href="#"
+             data-tip="Shrani sliko" aria-label="Shrani sliko">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <path d="M17 21v-8H7v8M7 3v5h8"/>
+            </svg>
+          </a>
+        </div>
       </div>
     </div>
-    {% endif %}
   </main>
 
-  <script>
-    const fileInput = document.getElementById('image');
-    const preview = document.getElementById('preview');
-    const camBox = document.getElementById('cam-box');
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const camMsg = document.getElementById('cam-msg');
-    let stream = null;
-
-    function showPreview(src) { preview.src = src; preview.hidden = false; }
-
-    function stopCamera() {
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-      video.srcObject = null;
-      camBox.hidden = true;
-    }
-
-    fileInput.addEventListener('change', () => {
-      const f = fileInput.files[0];
-      if (f) { showPreview(URL.createObjectURL(f)); }
-    });
-
-    document.getElementById('cam-open').addEventListener('click', async () => {
-      camMsg.hidden = true;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        video.srcObject = stream;
-        camBox.hidden = false;
-      } catch (err) {
-        camMsg.textContent = 'Kamere ni mogoče odpreti: ' + err.message;
-        camMsg.hidden = false;
-      }
-    });
-
-    document.getElementById('cam-close').addEventListener('click', stopCamera);
-
-    document.getElementById('cam-snap').addEventListener('click', () => {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext('2d').drawImage(video, 0, 0);
-      canvas.toBlob(blob => {
-        const file = new File([blob], 'kamera.jpg', { type: 'image/jpeg' });
-        const dt = new DataTransfer();
-        dt.items.add(file);
-        fileInput.files = dt.files;
-        showPreview(URL.createObjectURL(blob));
-        stopCamera();
-      }, 'image/jpeg', 0.92);
-    });
-  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

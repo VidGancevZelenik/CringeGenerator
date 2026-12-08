@@ -1,49 +1,75 @@
-import base64
+import io
 import os
 import socket
 
-from flask import Flask, render_template, request
+from flask import Flask, jsonify, render_template, request, send_file
 
-from memegen import make_meme
+from memegen import FORMATS, make_meme
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
 
 
-def page(**extra):
-    info = {
-        "in_docker": os.path.exists("/.dockerenv"),
-        "hostname": socket.gethostname(),
+def read_style(form, pos):
+    """Prebere nastavitve teksta (barva, velikost, krepko, ležeče, podčrtano)."""
+    def flag(name, default):
+        value = form.get(f"{pos}_{name}")
+        return default if value is None else value == "1"
+
+    try:
+        size = max(8, min(int(form.get(f"{pos}_font_size", "")), 600))
+    except ValueError:
+        size = None  # samodejna velikost
+    return {
+        "color": form.get(f"{pos}_text_color"),
+        "size": size,
+        "bold": flag("bold", True),
+        "italic": flag("italic", False),
+        "underline": flag("underline", False),
     }
-    return render_template("index.html", **info, **extra)
 
 
 @app.route("/")
 def index():
-    return page()
+    return render_template(
+        "index.html",
+        in_docker=os.path.exists("/.dockerenv"),
+        hostname=socket.gethostname(),
+    )
 
 
 @app.route("/generate", methods=["POST"])
 def generate():
-    top = request.form.get("top_text", "").strip()
-    bottom = request.form.get("bottom_text", "").strip()
+    """Prejme sliko in nastavitve, vrne PNG z memom."""
     file = request.files.get("image")
-
     if not file or not file.filename:
-        return page(error="Izberite sliko ali jo posnemite s kamero.",
-                    top_text=top, bottom_text=bottom)
-    try:
-        png = make_meme(file.read(), top, bottom)
-    except ValueError as exc:
-        return page(error=str(exc), top_text=top, bottom_text=bottom)
+        return jsonify(error="Izberite sliko ali jo posnemite s kamero."), 400
 
-    meme = base64.b64encode(png).decode("ascii")
-    return page(meme=meme, top_text=top, bottom_text=bottom)
+    form = request.form
+    fmt = form.get("format", "none")
+    if fmt not in FORMATS:
+        fmt = "none"
+
+    try:
+        png = make_meme(
+            file.read(),
+            fmt=fmt,
+            top=form.get("top_text", "").strip()[:120],
+            bottom=form.get("bottom_text", "").strip()[:120],
+            top_bar=form.get("top_bar_color"),
+            bottom_bar=form.get("bottom_bar_color"),
+            top_style=read_style(form, "top"),
+            bottom_style=read_style(form, "bottom"),
+        )
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+
+    return send_file(io.BytesIO(png), mimetype="image/png")
 
 
 @app.errorhandler(413)
 def too_large(_):
-    return page(error="Slika je prevelika (največ 10 MB)."), 413
+    return jsonify(error="Slika je prevelika (največ 10 MB)."), 413
 
 
 if __name__ == "__main__":

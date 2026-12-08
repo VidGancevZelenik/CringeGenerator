@@ -1,6 +1,6 @@
 # Meme Generator
 
-Spletna aplikacija za ustvarjanje memov. Uporabnik naloži sliko (ali jo posname s kamero), vpiše zgornji in spodnji tekst, aplikacija pa v brskalniku prikaže novo sliko z napisanim tekstom. Aplikacija teče v Docker kontejnerju.
+Spletna aplikacija za ustvarjanje memov. Uporabnik naloži sliko (ali jo posname s kamero), izbere obliko (črta zgoraj, črta spodaj, obe črti ali brez črt), vpiše tekst neposredno na predogled slike, izbere barve črt in teksta, aplikacija pa v brskalniku prikaže novo sliko. Aplikacija teče v Docker kontejnerju.
 
 ## Tehnologije
 
@@ -11,9 +11,9 @@ Spletna aplikacija za ustvarjanje memov. Uporabnik naloži sliko (ali jo posname
 
 ## Kako deluje
 
-1. **Prejem datoteke**: HTML obrazec pošlje sliko in besedili strežniku (`POST /generate`).
-2. **Obdelava**: Pillow odpre sliko, popravi rotacijo, jo po potrebi pomanjša, nato nariše zgornji in spodnji tekst (bela pisava s črnim robom, velikost se prilagodi širini slike).
-3. **Vrnitev slike**: nastali meme se kodira kot PNG in prikaže na strani, z gumbom za prenos.
+1. **Prejem datoteke**: brskalnik pošlje sliko, obliko, besedili in barve strežniku (`POST /generate`).
+2. **Obdelava**: Pillow odpre sliko, popravi rotacijo, jo po potrebi pomanjša, po izbiri doda pobarvani črti (zgoraj/spodaj) in vanju ali na sliko nariše tekst. Velikost pisave se prilagodi prostoru.
+3. **Vrnitev slike**: strežnik vrne PNG, ki ga stran prikaže pod obrazcem z gumbom za prenos.
 
 ## Zagon z Dockerjem
 
@@ -41,7 +41,8 @@ docker compose up --build
 ```
 app.py                 Flask aplikacija (poti, obrazec)
 memegen.py             obdelava slike s Pillow
-templates/index.html   spletni vmesnik
+templates/index.html   spletna stran
+static/                CSS in JavaScript (predogled, izbira barv, kamera)
 requirements.txt       Python odvisnosti
 Dockerfile             definicija slike
 docker-compose.yml     zagon z docker compose
